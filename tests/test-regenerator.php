@@ -59,6 +59,12 @@ class Regenerate_Thumbnails_Tests_Regenerator extends WP_UnitTestCase {
 	public function tearDown() {
 		wp_delete_attachment( $this->attachment_id, true );
 
+		// Uploads stored directly in the uploads folder (filter_upload_dir_without_subdir()): delete only
+		// the files this test added there. delete_upload_dir_contents() would remove the uploads folder.
+		if ( remove_filter( 'upload_dir', array( 'Regenerate_Thumbnails_Tests_Helper', 'filter_upload_dir_without_subdir' ) ) ) {
+			$this->remove_added_uploads();
+		}
+
 		Regenerate_Thumbnails_Tests_Helper::delete_upload_dir_contents();
 
 		parent::tearDown();
@@ -312,6 +318,16 @@ class Regenerate_Thumbnails_Tests_Regenerator extends WP_UnitTestCase {
 		$this->helper_delete_unregistered_thumbnail_files( true );
 	}
 
+	/**
+	 * Uploads not organized into year/month folders: the separate upload 33772-123x456.jpg must
+	 * still be kept, and the unregistered thumbnail must still be deleted.
+	 */
+	public function test_delete_unregistered_thumbnail_files_yes_without_yearmonth_folders() {
+		add_filter( 'upload_dir', array( 'Regenerate_Thumbnails_Tests_Helper', 'filter_upload_dir_without_subdir' ) );
+
+		$this->helper_delete_unregistered_thumbnail_files( true );
+	}
+
 	public function helper_delete_unregistered_thumbnail_files( $delete_unregistered_thumbnail_files ) {
 		add_image_size( 'regenerate-thumbnails-test-inmeta', 521, 567 );
 		add_image_size( 'regenerate-thumbnails-test-notinmeta', 621, 667 );
@@ -320,8 +336,13 @@ class Regenerate_Thumbnails_Tests_Regenerator extends WP_UnitTestCase {
 		$this->attachment_id = $this->helper_create_attachment();
 		$old_metadata        = wp_get_attachment_metadata( $this->attachment_id );
 
-		copy( DIR_TESTDATA . '/images/33772.jpg', DIR_TESTDATA . '/images/33772-123x456.jpg' );
-		$attachment_to_keep_id = self::factory()->attachment->create_upload_object( DIR_TESTDATA . '/images/33772-123x456.jpg' );
+		// Since WordPress 5.3.1 an upload named like a sub-size gets a number appended (33772-123x456-1.jpg),
+		// so put the file in place directly, as a file uploaded with an older WordPress would be.
+		$upload_dir   = wp_upload_dir();
+		$file_to_keep = $upload_dir['path'] . '/33772-123x456.jpg';
+		copy( DIR_TESTDATA . '/images/33772.jpg', $file_to_keep );
+		$attachment_to_keep_id = self::factory()->attachment->create_object( $file_to_keep, 0, array( 'post_mime_type' => 'image/jpeg' ) );
+		$this->assertSame( '33772-123x456.jpg', wp_basename( get_attached_file( $attachment_to_keep_id ) ) );
 
 		$this->assertArrayHasKey( 'regenerate-thumbnails-test-inmeta', $old_metadata['sizes'] );
 		$this->assertArrayHasKey( 'regenerate-thumbnails-test-notinmeta', $old_metadata['sizes'] );

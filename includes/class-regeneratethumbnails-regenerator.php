@@ -230,7 +230,11 @@ class RegenerateThumbnails_Regenerator {
 				unset( $new_metadata['sizes'][ $old_size ] );
 			}
 
-			$relative_path = dirname( $new_metadata['file'] ) . DIRECTORY_SEPARATOR;
+			// The attachment's folder as WordPress stores it in _wp_attached_file: relative to the uploads
+			// folder, always with forward slashes, and no folder at all ("image.jpg") when uploads are not
+			// organized into year/month folders. The metadata's "file" is not used: PDFs don't have one.
+			$relative_path = dirname( get_post_meta( $this->attachment->ID, '_wp_attached_file', true ) );
+			$relative_path = ( '.' === $relative_path ) ? '' : $relative_path . '/';
 
 			// It's possible to upload an image with a filename like image-123x456.jpg and it shouldn't be deleted.
 			$whitelist = $wpdb->get_col( $wpdb->prepare( "
@@ -243,7 +247,7 @@ class RegenerateThumbnails_Regenerator {
 					AND meta_value REGEXP %s
 				/* Regenerate Thumbnails */
 				",
-				'^' . preg_quote( $relative_path ) . '[^' . preg_quote( DIRECTORY_SEPARATOR ) . ']+-[0-9]+x[0-9]+\.'
+				'^' . preg_quote( $relative_path ) . '[^/]+-[0-9]+x[0-9]+\.'
 			) );
 			$whitelist = array_map( 'basename', $whitelist );
 
