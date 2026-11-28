@@ -13,6 +13,19 @@ class Regenerate_Thumbnails_Tests_Helper {
 	}
 
 	/**
+	 * An "upload_dir" filter that stores uploads directly in the uploads folder, as WordPress does
+	 * when "Organize my uploads into month- and year-based folders" is off. A filter rather than the
+	 * option, because wp_upload_dir() caches its result.
+	 */
+	public static function filter_upload_dir_without_subdir( $uploads ) {
+		$uploads['path']   = $uploads['basedir'];
+		$uploads['url']    = $uploads['baseurl'];
+		$uploads['subdir'] = '';
+
+		return $uploads;
+	}
+
+	/**
 	 * Anonymous functions aren't supported in PHP 5.2.x which WordPress does still support,
 	 * so here's a bunch of helper functions for making filters return certain numbers. Ugh.
 	 */
