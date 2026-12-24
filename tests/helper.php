@@ -52,4 +52,13 @@ class Regenerate_Thumbnails_Tests_Helper {
 	public static function return_int_1500() {
 		return 1500;
 	}
+
+	/**
+	 * An "image_editor_output_format" filter that makes WordPress create PNG thumbnails for JPEG images.
+	 */
+	public static function filter_output_format_jpeg_to_png( $formats ) {
+		$formats['image/jpeg'] = 'image/png';
+
+		return $formats;
+	}
 }

@@ -255,15 +255,35 @@ class Regenerate_Thumbnails_Tests_Regenerator extends WP_UnitTestCase {
 		$this->helper_regenerate_thumbnails_skipping_existing_thumbnails( false );
 	}
 
-	public function helper_regenerate_thumbnails_skipping_existing_thumbnails( $only_regenerate_missing_thumbnails ) {
+	/**
+	 * @link https://github.com/Automattic/regenerate-thumbnails/issues/149
+	 */
+	public function test_regenerate_thumbnails_skipping_existing_thumbnails_in_different_format() {
+		$this->helper_create_thumbnails_in_different_format();
+
+		$this->helper_regenerate_thumbnails_skipping_existing_thumbnails( true, 'png' );
+	}
+
+	/**
+	 * Makes WordPress create PNG thumbnails for JPEG images. The test suite cleans up the filter.
+	 */
+	public function helper_create_thumbnails_in_different_format() {
+		if ( version_compare( get_bloginfo( 'version' ), '5.8', '<' ) ) {
+			$this->markTestSkipped( 'Thumbnails always use the format of the fullsize image before WordPress 5.8.' );
+		}
+
+		add_filter( 'image_editor_output_format', array( 'Regenerate_Thumbnails_Tests_Helper', 'filter_output_format_jpeg_to_png' ) );
+	}
+
+	public function helper_regenerate_thumbnails_skipping_existing_thumbnails( $only_regenerate_missing_thumbnails, $extension = 'jpg' ) {
 		$this->attachment_id = $this->helper_create_attachment();
 
 		// These are the expected thumbnail filenames
 		$thumbnails = array(
-			'thumbnail'    => '33772-150x150.jpg',
-			'medium'       => '33772-300x169.jpg',
-			'medium_large' => '33772-768x432.jpg',
-			'large'        => '33772-1024x576.jpg',
+			'thumbnail'    => "33772-150x150.{$extension}",
+			'medium'       => "33772-300x169.{$extension}",
+			'medium_large' => "33772-768x432.{$extension}",
+			'large'        => "33772-1024x576.{$extension}",
 		);
 
 		if ( function_exists( 'wp_get_original_image_path' ) ) {
@@ -596,6 +616,37 @@ class Regenerate_Thumbnails_Tests_Regenerator extends WP_UnitTestCase {
 		$statuses    = $regenerator->get_attachment_info();
 
 		$this->assertSame( $statuses, $this->helper_get_current_thumbnail_statuses() );
+	}
+
+	/**
+	 * @link https://github.com/Automattic/regenerate-thumbnails/issues/149
+	 */
+	public function test_get_current_thumbnail_statuses_in_different_format() {
+		$this->helper_create_thumbnails_in_different_format();
+
+		$this->attachment_id = $this->helper_create_attachment();
+
+		$regenerator = RegenerateThumbnails_Regenerator::get_instance( $this->attachment_id );
+		$statuses    = $regenerator->get_attachment_info();
+		$filenames   = array();
+
+		foreach ( $statuses['registered_sizes'] as $size ) {
+			// Sizes that are larger than the fullsize image don't have a thumbnail.
+			if ( false === $size['filename'] ) {
+				continue;
+			}
+
+			$this->assertTrue( $size['fileexists'], $size['filename'] );
+			$filenames[ $size['label'] ] = $size['filename'];
+		}
+
+		$this->assertSame( '33772-150x150.png', $filenames['thumbnail'] );
+		$this->assertSame( '33772-300x169.png', $filenames['medium'] );
+		$this->assertSame( '33772-768x432.png', $filenames['medium_large'] );
+		$this->assertSame( '33772-1024x576.png', $filenames['large'] );
+
+		// They shouldn't be listed as old thumbnails either.
+		$this->assertSame( array(), $statuses['unregistered_sizes'] );
 	}
 
 	/**
