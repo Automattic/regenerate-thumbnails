@@ -324,7 +324,8 @@ class RegenerateThumbnails_Regenerator {
 			return $sizes;
 		}
 
-		$metadata = $this->old_metadata;
+		$metadata      = $this->old_metadata;
+		$wp_upload_dir = dirname( $fullsizepath ) . DIRECTORY_SEPARATOR;
 
 		// This is based on WP_Image_Editor_GD::multi_resize() and others.
 		foreach ( $sizes as $size => $size_data ) {
@@ -359,12 +360,15 @@ class RegenerateThumbnails_Regenerator {
 
 			// The false check filters out thumbnails that would be larger than the fullsize image.
 			// The size comparison makes sure that the size is also correct.
+			// The filename comes from the metadata as thumbnails can be in a different format than
+			// the fullsize image. For example, WordPress creates JPEG thumbnails for HEIC images.
 			if (
 				false === $thumbnail
 				|| (
 					$thumbnail['width'] === $metadata['sizes'][ $size ]['width']
 					&& $thumbnail['height'] === $metadata['sizes'][ $size ]['height']
-					&& file_exists( $thumbnail['filename'] )
+					&& ! empty( $metadata['sizes'][ $size ]['file'] )
+					&& file_exists( $wp_upload_dir . $metadata['sizes'][ $size ]['file'] )
 				)
 			) {
 				$this->skipped_thumbnails[] = $size;
@@ -653,8 +657,20 @@ class RegenerateThumbnails_Regenerator {
 				$thumbnail = $this->get_thumbnail( $editor, $width, $height, $size['width'], $size['height'], $size['crop'] );
 
 				if ( $thumbnail ) {
-					$size['filename']   = wp_basename( $thumbnail['filename'] );
-					$size['fileexists'] = file_exists( $thumbnail['filename'] );
+					$thumbnail_path = $thumbnail['filename'];
+
+					// If this size has already been generated, use its actual filename as thumbnails
+					// can be in a different format than the fullsize image.
+					if (
+						! empty( $metadata['sizes'][ $size['label'] ]['file'] )
+						&& $thumbnail['width'] === $metadata['sizes'][ $size['label'] ]['width']
+						&& $thumbnail['height'] === $metadata['sizes'][ $size['label'] ]['height']
+					) {
+						$thumbnail_path = $wp_upload_dir . $metadata['sizes'][ $size['label'] ]['file'];
+					}
+
+					$size['filename']   = wp_basename( $thumbnail_path );
+					$size['fileexists'] = file_exists( $thumbnail_path );
 				} else {
 					$size['filename']   = false;
 					$size['fileexists'] = false;
