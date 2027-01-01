@@ -125,8 +125,10 @@
 					this.dataLoaded = true;
 				})
 				.fail((jqXHR, textStatus, errorThrown) => {
+					const errorMessage = (jqXHR.responseJSON && jqXHR.responseJSON.message) || errorThrown || textStatus || '';
+
 					this.errorText = this.regenerateThumbnails.l10n.RegenerateSingle.errorWithMessage.formatUnicorn({
-						'error': jqXHR.responseJSON.message,
+						'error': errorMessage,
 					});
 
 					this.dataLoaded = true;
@@ -183,8 +185,10 @@
 						event.target.disabled = false;
 					})
 					.fail((jqXHR, textStatus, errorThrown) => {
+						const errorMessage = (jqXHR.responseJSON && jqXHR.responseJSON.message) || errorThrown || textStatus || '';
+
 						event.target.innerText = regenerateThumbnails.l10n.RegenerateSingle.errorRegenerating;
-						this.regenerationError = this.regenerateThumbnails.l10n.RegenerateSingle.errorRegeneratingMessage.formatUnicorn(jqXHR.responseJSON);
+						this.regenerationError = this.regenerateThumbnails.l10n.RegenerateSingle.errorRegeneratingMessage.formatUnicorn({ 'message': errorMessage });
 
 						console.log('Regenerate Thumbnails: There was an error regenerating this attachment.', jqXHR, textStatus, errorThrown);
 					});
