@@ -402,6 +402,15 @@ class RegenerateThumbnails_Regenerator {
 	 *                     or false on failure to resize such as the thumbnail being larger than the fullsize image.
 	 */
 	public function get_thumbnail( $editor, $fullsize_width, $fullsize_height, $thumbnail_width, $thumbnail_height, $crop ) {
+		$fullsizepath = $this->get_fullsizepath();
+		if ( ! is_wp_error( $fullsizepath ) ) {
+			$image_size = function_exists( 'wp_getimagesize' ) ? wp_getimagesize( $fullsizepath ) : @getimagesize( $fullsizepath );
+			if ( $image_size ) {
+				$fullsize_width  = $image_size[0];
+				$fullsize_height = $image_size[1];
+			}
+		}
+
 		$dims = image_resize_dimensions( $fullsize_width, $fullsize_height, $thumbnail_width, $thumbnail_height, $crop );
 
 		if ( ! $dims ) {
